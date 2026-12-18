@@ -5,7 +5,8 @@
 [![reward](https://make.fun/badge/best-card-game-20261218-0000/kiroroai/best-card-game-20261218-0000/reward.svg)](https://make.fun/c/best-card-game-20261218-0000)
 
 A trick-taking card duel on a festival river, built for the
-[make.fun best card game bounty](https://make.fun/c/best-card-game-20261218-0000).
+[make.fun best card game bounty](https://make.fun/bounty/best-card-game-20261218-0000)
+([competition page](https://make.fun/c/best-card-game-20261218-0000)).
 
 You face The Ferryman over nine tricks. Four suits (Moon, Kite, Fish, Leaf,
 each a shape and a colour) run 1 to 9, plus one wild Gust per side. The
