@@ -6,7 +6,8 @@
 
 import { SUIT_BY_ID } from "./deck.js";
 import { captureGain } from "./lantern-score.js";
-import { canOvertake, trumpForTrick } from "./trick-rules.js";
+import { powerValue } from "./suit-powers.js";
+import { canOvertake, trumpSuitFor } from "./trick-rules.js";
 
 /**
  * The Ferryman's current intent, derived from his hand and captured pile.
@@ -14,10 +15,23 @@ import { canOvertake, trumpForTrick } from "./trick-rules.js";
  * so the badge can never lie about the logic underneath.
  */
 export function ferrymanIntent(state) {
-  const trump = trumpForTrick(state.trick);
+  const trump = trumpSuitFor(state);
   const huntedSuit = suitOneFromTrio(state.capturedFerry);
   const pairValue = valueOneFromPair(state.capturedFerry);
   const highTrump = state.handFerry.filter((c) => c.suit === trump && c.value >= 7);
+  if ((state.streakFerry ?? 0) >= 2) {
+    return { id: "streak", label: "intent: chasing a streak surge" };
+  }
+  if (state.surge) {
+    return { id: "surge", label: "intent: riding the lantern surge", suit: trump };
+  }
+  if ((state.shieldFerry ?? 0) > 0 && huntedSuit) {
+    return {
+      id: "shielded-hunt",
+      label: `intent: shielded, hunting a ${SUIT_BY_ID[huntedSuit].name} trio`,
+      suit: huntedSuit,
+    };
+  }
   if (state.trick >= 8 && highTrump.length > 0) {
     return { id: "strike", label: "intent: will strike with trump", suit: trump };
   }
@@ -61,7 +75,7 @@ function valueOneFromPair(captured) {
 
 /** What a card is worth kept in hand: combo promise plus trump strength. */
 export function keepValue(card, state) {
-  const trump = trumpForTrick(state.trick);
+  const trump = trumpSuitFor(state);
   let value = card.value * 0.16;
   if (card.suit === "gust") value += 2.1;
   if (card.suit === trump) value += 0.9 + card.value * 0.12;
@@ -80,7 +94,7 @@ export function keepValue(card, state) {
  * his hunt and keeps his teeth for your lead.
  */
 export function chooseFerrymanCard(state, leadCard) {
-  const trump = trumpForTrick(state.trick);
+  const trump = trumpSuitFor(state);
   const intent = ferrymanIntent(state);
   let best = null;
   let bestScore = -Infinity;
@@ -89,6 +103,11 @@ export function chooseFerrymanCard(state, leadCard) {
     if (leadCard) {
       if (canOvertake(leadCard, card, trump)) {
         score += captureGain(state.capturedFerry, state.tricksFerry, [leadCard, card]) * 1.3;
+        // Winning fires the card's suit power, and a third straight win
+        // lights the streak surge: both are worth real lanterns to him.
+        score += powerValue(card.suit);
+        if ((state.streakFerry ?? 0) >= 2) score += 2.0;
+        if (card.suit === "leaf" && (state.shieldFerry ?? 0) > 0) score -= 0.8;
         // Capturing also denies you the same two cards and their combos.
         score += captureGain(state.capturedYou, state.tricksYou, [leadCard, card]) * 0.45;
         if (intent.id === "save-trump" && card.suit === trump) score -= 1.7;
@@ -105,6 +124,10 @@ export function chooseFerrymanCard(state, leadCard) {
       // offering a card that completes your combos if you take it.
       score += card.suit === "gust" ? -2.4 : card.value * 0.34;
       if (card.suit === trump) score += 1.5;
+      // A lead he expects to hold also fires its power, so Fish and Leaf
+      // leads tempt him more than their face value suggests.
+      score += powerValue(card.suit) * 0.55;
+      if (intent.id === "streak") score += card.value * 0.22;
       score -= captureGain(state.capturedYou, state.tricksYou, [card]) * 0.45;
       const ownSuit = state.capturedFerry.filter((c) => c.suit === card.suit).length;
       if (ownSuit % 3 === 2) score += 1.1;

@@ -4,6 +4,16 @@
 
 let context = null;
 let enabled = true;
+let unlocked = false;
+
+// Browsers refuse an AudioContext before a user gesture, and the title and
+// screenshot states play end sounds on load. Stay silent until the first
+// click or key press instead of logging autoplay warnings.
+if (typeof window !== "undefined") {
+  const unlock = () => { unlocked = true; };
+  window.addEventListener("pointerdown", unlock, { once: true });
+  window.addEventListener("keydown", unlock, { once: true });
+}
 
 export function setSoundEnabled(on) {
   enabled = on;
@@ -14,6 +24,7 @@ export function soundEnabled() {
 }
 
 function ensureContext() {
+  if (!unlocked) return null;
   if (!context) {
     const AudioCtor = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtor) return null;
@@ -66,6 +77,11 @@ export const sounds = {
     [523, 659, 784, 1047].forEach((freq, i) => tone(freq, i * 0.08, 0.34, "sine", 0.15));
   },
   gust() { noiseBurst(0, 0.4, 900); tone(1175, 0.12, 0.3, "sine", 0.1); },
+  power() { tone(784, 0, 0.2, "triangle", 0.12); tone(1047, 0.07, 0.26, "sine", 0.12); },
+  surge() {
+    [392, 523, 659, 784, 1047].forEach((freq, i) => tone(freq, i * 0.07, 0.4, "triangle", 0.13));
+    noiseBurst(0, 0.3, 1600);
+  },
   win() {
     [523, 659, 784, 1047, 1319].forEach((freq, i) => tone(freq, i * 0.13, 0.5, "triangle", 0.16));
   },

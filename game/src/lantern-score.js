@@ -11,7 +11,7 @@ export const POINTS = { trick: 1, pair: 2, trio: 3, run: 4 };
  * captured: array of cards won. tricksWon: how many tricks they took.
  * Returns the total plus a breakdown the table shows line by line.
  */
-export function scoreCaptured(captured, tricksWon) {
+export function scoreCaptured(captured, tricksWon, bonus = 0) {
   const suitCards = captured.filter((card) => card.suit !== "gust");
   const pairs = countPairs(suitCards);
   const trios = countTrios(suitCards);
@@ -21,8 +21,9 @@ export function scoreCaptured(captured, tricksWon) {
     pairs: pairs * POINTS.pair,
     trios: trios * POINTS.trio,
     runs: runs * POINTS.run,
+    powers: bonus,
   };
-  const total = breakdown.tricks + breakdown.pairs + breakdown.trios + breakdown.runs;
+  const total = breakdown.tricks + breakdown.pairs + breakdown.trios + breakdown.runs + breakdown.powers;
   return { total, breakdown, counts: { pairs, trios, runs } };
 }
 

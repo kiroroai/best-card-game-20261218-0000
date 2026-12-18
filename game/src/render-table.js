@@ -1,38 +1,62 @@
 // render-table.js: drawing the whole table from match state, nothing else.
-// Hands stay face up (his too), scores and the lit lantern are set large,
-// and captured piles show every card so combo hunting is visible at a glance.
+// The festival river scene sits behind everything, The Ferryman stands at
+// his boat with a face that follows the match, hands stay face up (his
+// too), and scores, streaks, shields and the river log are set large
+// enough to read in a shrunk screenshot.
 
 import { SUIT_BY_ID } from "./deck.js";
 import { cardElement, miniCardElement, suitGlyph } from "./card-art.js";
 import { ferrymanIntent } from "./ferryman-ai.js";
 import { scoreCaptured } from "./lantern-score.js";
-import { TRICKS_PER_MATCH, trumpForTrick } from "./trick-rules.js";
+import { ferrymanSvg, risingLanterns, riverSceneSvg } from "./river-scene.js";
+import { TRICKS_PER_MATCH, trumpSuitFor } from "./trick-rules.js";
 
 const $ = (id) => document.getElementById(id);
+let sceneDrawn = false;
+let lastMood = "";
 
 export function renderTable(state, ui) {
-  const trump = trumpForTrick(Math.min(state.trick, TRICKS_PER_MATCH));
-  const youScore = scoreCaptured(state.capturedYou, state.tricksYou);
-  const ferryScore = scoreCaptured(state.capturedFerry, state.tricksFerry);
+  if (!sceneDrawn) {
+    $("scene").innerHTML = riverSceneSvg();
+    sceneDrawn = true;
+  }
+  const trump = trumpSuitFor(state);
+  const youScore = scoreCaptured(state.capturedYou, state.tricksYou, state.bonusYou ?? 0);
+  const ferryScore = scoreCaptured(state.capturedFerry, state.tricksFerry, state.bonusFerry ?? 0);
 
   $("score-you-num").textContent = youScore.total;
   $("score-ferry-num").textContent = ferryScore.total;
   $("score-you-sub").textContent = "lanterns lit";
   $("score-ferry-sub").textContent = "lanterns lit";
+  $("extras-you").innerHTML = extrasHtml(state.streakYou ?? 0, state.shieldYou ?? 0);
+  $("extras-ferry").innerHTML = extrasHtml(state.streakFerry ?? 0, state.shieldFerry ?? 0);
   $("trump-name").textContent = SUIT_BY_ID[trump].name;
   $("trump-glyph").innerHTML = suitGlyph(trump);
+  $("surge-flag").hidden = !state.surge;
+  document.getElementById("stage").classList.toggle("surge", Boolean(state.surge));
   const tricksLeftInBlock = 3 - ((Math.min(state.trick, TRICKS_PER_MATCH) - 1) % 3);
-  $("trump-note").textContent =
-    tricksLeftInBlock === 1 ? "rotates after this trick" : `lit for ${tricksLeftInBlock} more tricks`;
+  $("trump-note").textContent = state.surge
+    ? "surge: turns every trick"
+    : tricksLeftInBlock === 1
+      ? "rotates after this trick"
+      : `lit for ${tricksLeftInBlock} more tricks`;
   $("trick-counter").textContent = `Trick ${Math.min(state.trick, TRICKS_PER_MATCH)} of ${TRICKS_PER_MATCH}`;
   $("intent-badge").textContent = ferrymanIntent(state).label;
   $("deck-count").textContent = `deck ${state.deck.length}`;
+
+  const mood = ferrymanMood(state, youScore.total, ferryScore.total);
+  if (mood !== lastMood) {
+    $("ferryman-portrait").innerHTML = ferrymanSvg(mood);
+    lastMood = mood;
+  }
+  $("ferryman-mood").textContent = moodLine(mood, state);
 
   renderHand($("opponent-hand"), state.handFerry, trump, {});
   renderHand($("player-hand"), state.handYou, trump, {
     interactive: true,
     selectedId: ui.selectedId,
     swapMode: ui.swapMode,
+    justDealt: ui.justDealt,
     onPick: ui.onPickCard,
     onPreview: ui.onPreviewCard,
   });
@@ -45,7 +69,37 @@ export function renderTable(state, ui) {
   $("turn-note").textContent = ui.turnNote;
   setPreview(ui.previewText ?? "");
   renderBreakdown(youScore, ferryScore);
+  renderLog(state.log ?? []);
   renderControls(state, ui);
+}
+
+/** Streak lanterns and Leaf shields beside each score, as lit pips. */
+function extrasHtml(streak, shields) {
+  const pips = [1, 2, 3]
+    .map((n) => `<span class="streak-pip${streak % 3 >= n || (streak > 0 && streak % 3 === 0) ? " lit" : ""}"></span>`)
+    .join("");
+  const shield = shields > 0 ? `<span class="shield-tag">Leaf shield x${shields}</span>` : "";
+  const streakTag = streak >= 2 ? `<span class="streak-tag">streak x${streak}</span>` : "";
+  return `<span class="streak-pips" title="Three straight trick wins light a +2 surge">${pips}</span>${streakTag}${shield}`;
+}
+
+/** His face follows the match: hunting, winning, losing or calm. */
+function ferrymanMood(state, youTotal, ferryTotal) {
+  if (state.phase === "over") return ferryTotal > youTotal ? "winning" : "losing";
+  const intent = ferrymanIntent(state);
+  if (intent.id === "strike" || intent.id === "streak" || intent.id === "surge") return "hunting";
+  if (ferryTotal - youTotal >= 5) return "winning";
+  if (youTotal - ferryTotal >= 5) return "losing";
+  if (intent.id === "trio" || intent.id === "pair" || intent.id === "shielded-hunt") return "hunting";
+  return "calm";
+}
+
+function moodLine(mood, state) {
+  if (state.surge) return "The surge is lit. Trump turns every trick now.";
+  if (mood === "hunting") return "He is hunting. Starve the combo he wants.";
+  if (mood === "winning") return "He is grinning. His lanterns lead.";
+  if (mood === "losing") return "He poles slower. Your lanterns lead.";
+  return "His hand is face up. His intent never lies.";
 }
 
 function renderHand(container, hand, trump, options) {
@@ -58,6 +112,10 @@ function renderHand(container, hand, trump, options) {
       keyHint: options.interactive ? String(index + 1) : null,
     });
     if (options.selectedId === card.id) el.classList.add("selected");
+    if (options.justDealt) {
+      el.classList.add("dealt");
+      el.style.animationDelay = `${index * 70}ms`;
+    }
     if (options.interactive) {
       el.addEventListener("click", () => options.onPick(card.id));
       // Hover and keyboard focus both read the consequence before spending.
@@ -97,10 +155,20 @@ function renderBreakdown(youScore, ferryScore) {
     ["Pairs +2", youScore.breakdown.pairs, ferryScore.breakdown.pairs],
     ["Trios +3", youScore.breakdown.trios, ferryScore.breakdown.trios],
     ["Runs +4", youScore.breakdown.runs, ferryScore.breakdown.runs],
+    ["Powers and streaks", youScore.breakdown.powers, ferryScore.breakdown.powers],
   ];
   $("breakdown-rows").innerHTML =
     `<div class="row"><span></span><span>You · Ferry</span></div>` +
     rows.map(([name, you, ferry]) => `<div class="row"><span>${name}</span><b>${you} · ${ferry}</b></div>`).join("");
+}
+
+/** The river log: the last three powers, shields and surges that fired. */
+function renderLog(log) {
+  const list = $("effect-log");
+  const lines = log.slice(-3);
+  list.innerHTML = lines.length
+    ? lines.map((line) => `<li>${line}</li>`).join("")
+    : `<li class="log-empty">Win a trick and the winning suit fires its power here.</li>`;
 }
 
 function renderControls(state, ui) {
@@ -139,9 +207,12 @@ export function showOverlay({ mood = "title", title, body, chips, note = "", but
   noteEl.textContent = note;
   noteEl.hidden = !note;
   $("btn-start").textContent = button;
-  $("overlay-lanterns").innerHTML = "<span></span><span></span><span></span>";
-  // Title only: a fanned sample hand beside a larger Ferryman, so the first
-  // screen shows the cards and the opponent instead of only describing them.
+  // Every screen keeps the Ferryman in frame: welcoming on the title,
+  // bowing under rising lanterns on a win, holding his lantern high and
+  // grinning over a dim river on a loss.
+  $("overlay-ferry").innerHTML = ferrymanSvg(
+    mood === "win" ? "losing" : mood === "lose" ? "winning" : "calm",
+  );
   const fan = $("overlay-fan");
   fan.innerHTML = "";
   if (mood === "title") {
@@ -159,6 +230,7 @@ export function showOverlay({ mood = "title", title, body, chips, note = "", but
       fan.appendChild(el);
     });
   }
+  risingLanterns($("rising-layer"), mood === "win" ? 20 : mood === "title" ? 10 : 0);
   overlay.hidden = false;
 }
 

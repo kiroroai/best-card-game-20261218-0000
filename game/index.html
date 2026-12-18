@@ -8,14 +8,16 @@
 </head>
 <body>
 <main id="stage" aria-label="Nine Lanterns card game">
+  <div id="scene" aria-hidden="true"></div>
   <canvas id="fireflies" width="1280" height="720" aria-hidden="true"></canvas>
-  <div id="river" aria-hidden="true"></div>
+  <div id="burst-layer" aria-hidden="true"></div>
 
   <header id="scorebar">
     <section class="score-card" id="score-you" aria-label="Your lantern score">
       <span class="score-name">You</span>
       <strong class="score-num" id="score-you-num">0</strong>
       <span class="score-sub" id="score-you-sub">lanterns lit</span>
+      <span class="score-extras" id="extras-you"></span>
     </section>
 
     <section id="trump-box" aria-label="Lit lantern suit, the trump suit">
@@ -25,12 +27,14 @@
         <strong id="trump-name">Moon</strong>
         <span id="trump-note">rotates every 3 tricks</span>
       </div>
+      <div id="surge-flag" hidden>Lantern surge: trump turns every trick</div>
     </section>
 
     <section class="score-card" id="score-ferry" aria-label="Ferryman lantern score">
       <span class="score-name">The Ferryman</span>
       <strong class="score-num" id="score-ferry-num">0</strong>
       <span class="score-sub" id="score-ferry-sub">lanterns lit</span>
+      <span class="score-extras" id="extras-ferry"></span>
     </section>
 
     <div id="match-meta">
@@ -41,10 +45,11 @@
 
   <section id="opponent-row" aria-label="The Ferryman hand, face up">
     <div id="ferryman-badge">
-      <span id="ferryman-face" aria-hidden="true"></span>
-      <div>
+      <div id="ferryman-portrait" aria-hidden="true"></div>
+      <div id="ferryman-words">
         <strong>The Ferryman</strong>
         <span id="intent-badge">intent: reading the river</span>
+        <span id="ferryman-mood">His hand is face up. His intent never lies.</span>
       </div>
     </div>
     <div id="opponent-hand" class="hand hand-small"></div>
@@ -52,15 +57,23 @@
   </section>
 
   <section id="table-center" aria-label="Cards played this trick">
-    <aside id="combo-legend" aria-label="How captured cards score">
+    <aside id="combo-legend" aria-label="How captured cards score and what suit powers do">
       <h2>Captured cards score</h2>
       <ul>
         <li><b>Trick won</b><span>+1</span></li>
-        <li><b>Pair</b> same number, two suits<span>+2</span></li>
-        <li><b>Trio</b> three of one suit<span>+3</span></li>
+        <li><b>Pair</b> same number<span>+2</span></li>
+        <li><b>Trio</b> three of a suit<span>+3</span></li>
         <li><b>Run</b> three in a row<span>+4</span></li>
+        <li><b>Streak</b> 3 wins in a row<span>+2</span></li>
       </ul>
-      <p>One card can score in several combos. Sometimes let a trick drift.</p>
+      <h2 class="legend-second">Win with a suit, fire its power</h2>
+      <ul id="power-legend">
+        <li><b class="pow-moon">Moon</b> turns trump</li>
+        <li><b class="pow-kite">Kite</b> +1 swap</li>
+        <li><b class="pow-fish">Fish</b> draws a card</li>
+        <li><b class="pow-leaf">Leaf</b> banks a shield, +2 on a loss</li>
+        <li><b class="pow-gust">Gust</b> wild, +1 lantern</li>
+      </ul>
     </aside>
 
     <div id="trick-area">
@@ -72,16 +85,17 @@
       <p id="turn-note">Your lead. Pick a card.</p>
     </div>
 
-    <aside id="breakdown" aria-label="Score breakdown">
+    <aside id="breakdown" aria-label="Score breakdown and effect log">
       <h2>Lantern breakdown</h2>
       <div id="breakdown-rows"></div>
+      <h2 class="legend-second">River log</h2>
+      <ul id="effect-log" aria-label="Recent suit powers and effects"></ul>
       <div id="controls">
         <button id="btn-play" type="button">Play card (Enter)</button>
         <button id="btn-swap" type="button">Swap a card (D) · 3 left</button>
         <button id="btn-sound" type="button" aria-pressed="true">Sound on (M)</button>
         <button id="btn-restart" type="button">Restart (R)</button>
       </div>
-      <p id="keys-note">Keys 1 to 6 pick, Enter plays, D swaps, R restarts.</p>
     </aside>
   </section>
 
@@ -91,14 +105,15 @@
     <div id="deck-box" aria-label="Draw deck">
       <div id="deck-card" aria-hidden="true"><span class="deck-lantern"></span></div>
       <span id="deck-count">deck 24</span>
+      <span id="keys-note">Keys 1 to 7, Enter, D, R</span>
     </div>
   </section>
 
   <div id="overlay" hidden>
+    <div id="rising-layer" aria-hidden="true"></div>
     <div id="overlay-card">
-      <div id="overlay-lanterns" aria-hidden="true"></div>
       <div id="overlay-stage" aria-hidden="true">
-        <span id="overlay-ferry"></span>
+        <div id="overlay-ferry"></div>
         <div id="overlay-fan"></div>
       </div>
       <h1 id="overlay-title">Nine Lanterns</h1>
@@ -106,7 +121,7 @@
       <div id="overlay-detail"></div>
       <p id="overlay-note" hidden></p>
       <button id="btn-start" type="button">Light the first lantern</button>
-      <p id="overlay-keys">Mouse or keys 1 to 6, Enter, D, R</p>
+      <p id="overlay-keys">Mouse or keys 1 to 7, Enter, D, R</p>
     </div>
   </div>
 </main>

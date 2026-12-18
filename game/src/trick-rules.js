@@ -15,6 +15,22 @@ export function trumpForTrick(trick) {
   return SUITS[block].id;
 }
 
+/**
+ * The lit lantern for a live match state. Two forces bend the rotation:
+ * a Moon power win turns the lantern early (trumpShift), and the lantern
+ * surge, once either side reaches 18, rotates trump every single trick
+ * so the endgame never sits still.
+ */
+export function trumpSuitFor(state) {
+  const trick = Math.min(state.trick, TRICKS_PER_MATCH);
+  const block = state.surge
+    ? trick - 1
+    : Math.floor((trick - 1) / 3);
+  return SUITS[(block + (state.trumpShift ?? 0)) % SUITS.length].id;
+}
+
+export const SURGE_SCORE = 18;
+
 /** The suit that will be lit next, for the "rotates soon" warning. */
 export function nextTrump(trick) {
   return trumpForTrick(trick + 3);
