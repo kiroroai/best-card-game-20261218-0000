@@ -35,7 +35,7 @@
 
     <div id="match-meta">
       <span id="trick-counter">Trick 1 of 9</span>
-      <span id="target-note">first to 21 lanterns</span>
+      <span id="target-note">21 wins early, most after 9 tricks</span>
     </div>
   </header>
 
@@ -60,7 +60,7 @@
         <li><b>Trio</b> three of one suit<span>+3</span></li>
         <li><b>Run</b> three in a row<span>+4</span></li>
       </ul>
-      <p>One card can score in several combos at once. Winning a trick you do not need can feed the wrong combo, so sometimes the best play is to let it drift.</p>
+      <p>One card can score in several combos. Sometimes let a trick drift.</p>
     </aside>
 
     <div id="trick-area">
@@ -68,6 +68,7 @@
       <div id="versus" aria-hidden="true">vs</div>
       <div class="played-slot" id="slot-you"><span class="slot-label">You play</span></div>
       <div id="combo-banner" role="status"></div>
+      <p id="preview-note" role="status" hidden></p>
       <p id="turn-note">Your lead. Pick a card.</p>
     </div>
 
@@ -80,7 +81,7 @@
         <button id="btn-sound" type="button" aria-pressed="true">Sound on (M)</button>
         <button id="btn-restart" type="button">Restart (R)</button>
       </div>
-      <p id="keys-note">Keys 1 to 6 pick a card, Enter plays it, D swaps, R restarts. Clicking a card twice also plays it.</p>
+      <p id="keys-note">Keys 1 to 6 pick, Enter plays, D swaps, R restarts.</p>
     </aside>
   </section>
 
@@ -88,7 +89,7 @@
     <div class="pile" id="pile-you" aria-label="Your captured cards"></div>
     <div id="player-hand" class="hand hand-large"></div>
     <div id="deck-box" aria-label="Draw deck">
-      <div id="deck-card" aria-hidden="true"><span>9</span></div>
+      <div id="deck-card" aria-hidden="true"><span class="deck-lantern"></span></div>
       <span id="deck-count">deck 24</span>
     </div>
   </section>
@@ -96,9 +97,14 @@
   <div id="overlay" hidden>
     <div id="overlay-card">
       <div id="overlay-lanterns" aria-hidden="true"></div>
+      <div id="overlay-stage" aria-hidden="true">
+        <span id="overlay-ferry"></span>
+        <div id="overlay-fan"></div>
+      </div>
       <h1 id="overlay-title">Nine Lanterns</h1>
       <p id="overlay-body"></p>
       <div id="overlay-detail"></div>
+      <p id="overlay-note" hidden></p>
       <button id="btn-start" type="button">Light the first lantern</button>
       <p id="overlay-keys">Mouse or keys 1 to 6, Enter, D, R</p>
     </div>

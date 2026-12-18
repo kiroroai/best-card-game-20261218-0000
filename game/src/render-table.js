@@ -6,7 +6,7 @@ import { SUIT_BY_ID } from "./deck.js";
 import { cardElement, miniCardElement, suitGlyph } from "./card-art.js";
 import { ferrymanIntent } from "./ferryman-ai.js";
 import { scoreCaptured } from "./lantern-score.js";
-import { TARGET_SCORE, TRICKS_PER_MATCH, trumpForTrick } from "./trick-rules.js";
+import { TRICKS_PER_MATCH, trumpForTrick } from "./trick-rules.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,8 +17,8 @@ export function renderTable(state, ui) {
 
   $("score-you-num").textContent = youScore.total;
   $("score-ferry-num").textContent = ferryScore.total;
-  $("score-you-sub").textContent = `of ${TARGET_SCORE} lanterns`;
-  $("score-ferry-sub").textContent = `of ${TARGET_SCORE} lanterns`;
+  $("score-you-sub").textContent = "lanterns lit";
+  $("score-ferry-sub").textContent = "lanterns lit";
   $("trump-name").textContent = SUIT_BY_ID[trump].name;
   $("trump-glyph").innerHTML = suitGlyph(trump);
   const tricksLeftInBlock = 3 - ((Math.min(state.trick, TRICKS_PER_MATCH) - 1) % 3);
@@ -34,6 +34,7 @@ export function renderTable(state, ui) {
     selectedId: ui.selectedId,
     swapMode: ui.swapMode,
     onPick: ui.onPickCard,
+    onPreview: ui.onPreviewCard,
   });
   renderPile($("pile-you"), state.capturedYou, "Your captured cards");
   renderPile($("pile-ferry"), state.capturedFerry, "Ferryman captured cards");
@@ -42,6 +43,7 @@ export function renderTable(state, ui) {
   $("slot-you").classList.toggle("winner", ui.trickWinner === "you");
   $("slot-ferry").classList.toggle("winner", ui.trickWinner === "ferry");
   $("turn-note").textContent = ui.turnNote;
+  setPreview(ui.previewText ?? "");
   renderBreakdown(youScore, ferryScore);
   renderControls(state, ui);
 }
@@ -56,7 +58,14 @@ function renderHand(container, hand, trump, options) {
       keyHint: options.interactive ? String(index + 1) : null,
     });
     if (options.selectedId === card.id) el.classList.add("selected");
-    if (options.interactive) el.addEventListener("click", () => options.onPick(card.id));
+    if (options.interactive) {
+      el.addEventListener("click", () => options.onPick(card.id));
+      // Hover and keyboard focus both read the consequence before spending.
+      if (options.onPreview) {
+        el.addEventListener("mouseenter", () => options.onPreview(card.id));
+        el.addEventListener("focus", () => options.onPreview(card.id));
+      }
+    }
     container.appendChild(el);
   });
 }
@@ -104,6 +113,13 @@ function renderControls(state, ui) {
   swap.disabled = state.swapsLeft <= 0 || !ui.canSwap;
 }
 
+/** The computed consequence line above the turn note; empty hides it. */
+export function setPreview(text) {
+  const note = $("preview-note");
+  note.textContent = text;
+  note.hidden = !text;
+}
+
 export function showBanner(text) {
   const banner = $("combo-banner");
   banner.textContent = text;
@@ -111,15 +127,39 @@ export function showBanner(text) {
   window.setTimeout(() => banner.classList.remove("show"), 3400);
 }
 
-export function showOverlay({ title, body, chips, button }) {
+export function showOverlay({ mood = "title", title, body, chips, note = "", button }) {
+  const overlay = $("overlay");
+  overlay.dataset.mood = mood;
   $("overlay-title").textContent = title;
   $("overlay-body").textContent = body;
   $("overlay-detail").innerHTML = chips
     .map((chip) => `<span class="chip">${chip}</span>`)
     .join("");
+  const noteEl = $("overlay-note");
+  noteEl.textContent = note;
+  noteEl.hidden = !note;
   $("btn-start").textContent = button;
   $("overlay-lanterns").innerHTML = "<span></span><span></span><span></span>";
-  $("overlay").hidden = false;
+  // Title only: a fanned sample hand beside a larger Ferryman, so the first
+  // screen shows the cards and the opponent instead of only describing them.
+  const fan = $("overlay-fan");
+  fan.innerHTML = "";
+  if (mood === "title") {
+    const sample = [
+      { id: "moon-9", suit: "moon", value: 9 },
+      { id: "kite-7", suit: "kite", value: 7 },
+      { id: "fish-8", suit: "fish", value: 8 },
+      { id: "leaf-6", suit: "leaf", value: 6 },
+      { id: "gust-sample", suit: "gust", value: 10 },
+    ];
+    sample.forEach((card, index) => {
+      const el = cardElement(card, { trump: card.suit === "moon" });
+      el.style.setProperty("--fan-angle", `${(index - 2) * 11}deg`);
+      el.style.setProperty("--fan-lift", `${Math.abs(index - 2) * 7}px`);
+      fan.appendChild(el);
+    });
+  }
+  overlay.hidden = false;
 }
 
 export function hideOverlay() {

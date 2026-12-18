@@ -13,8 +13,11 @@ each a shape and a colour) run 1 to 9, plus one wild Gust per side. The
 leader's suit is the suit to beat, but the lit lantern suit is trump and it
 rotates every three tricks. Winning a trick captures both cards, and
 captured cards light lanterns as pairs (+2), trios of a suit (+3) and runs
-of three (+4), with one card scoring in several combos at once. First to 21
-lanterns, or the higher score after trick nine.
+of three (+4), with one card scoring in several combos at once. Reaching 21
+lanterns wins early; otherwise the higher score after trick nine wins.
+Hovering, focusing or selecting a card previews its real consequence,
+computed from the live piles: whether it wins the trick, the lanterns it
+gains, and the combo it completes, or the combo it feeds the Ferryman.
 
 The Ferryman's hand is face up and his intent badge ("hunting a Fish trio",
 "saving trump") is honest: it is the same logic his card choice uses, so you

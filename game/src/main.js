@@ -1,13 +1,14 @@
 // main.js: match flow for Nine Lanterns, wiring rules, AI, table and sound.
 // Nine tricks against The Ferryman. The winner of a trick captures both
 // cards and leads the next; captured cards light lanterns through pairs,
-// trios and runs. First to 21 lanterns, or the higher score after trick 9.
+// trios and runs. Reaching 21 wins early; otherwise most lanterns after
+// trick 9 wins, so a 20 to 18 finish is a real win, not a missed target.
 
-import { cardLabel, dealMatch, gustCard, makeCard, seededRandom, sortHand } from "./deck.js";
-import { decideTrick, TARGET_SCORE, TRICKS_PER_MATCH, trumpForTrick } from "./trick-rules.js";
+import { cardLabel, dealMatch, gustCard, makeCard, seededRandom, sortHand, SUIT_BY_ID } from "./deck.js";
+import { canOvertake, decideTrick, TARGET_SCORE, TRICKS_PER_MATCH, trumpForTrick } from "./trick-rules.js";
 import { captureGain, newCombos, scoreCaptured } from "./lantern-score.js";
 import { chooseFerrymanCard } from "./ferryman-ai.js";
-import { hideOverlay, renderTable, showBanner, showOverlay } from "./render-table.js";
+import { hideOverlay, renderTable, setPreview, showBanner, showOverlay } from "./render-table.js";
 import { bindKeyboard } from "./input.js";
 import { setSoundEnabled, soundEnabled, sounds } from "./audio.js";
 
@@ -42,7 +43,9 @@ function freshUi() {
     turnNote: "Your lead. Pick a card.",
     canPlay: false,
     canSwap: false,
+    previewText: "",
     onPickCard: pickCard,
+    onPreviewCard: previewCard,
   };
 }
 
@@ -78,14 +81,52 @@ function showTitle() {
   ui = freshUi();
   draw();
   showOverlay({
+    mood: "title",
     title: "Nine Lanterns",
     body:
-      "A trick-taking duel on the festival river. Beat The Ferryman's card or let the trick drift: " +
-      "captured cards light lanterns as pairs, trios and runs, and one card can score in all three. " +
-      "The lit lantern suit is trump and rotates every three tricks. His hand is face up and his intent badge never lies.",
-    chips: ["<b>9</b> tricks", "first to <b>21</b> lanterns", "pair <b>+2</b>", "trio <b>+3</b>", "run <b>+4</b>", "one <b>Gust</b> each"],
+      "Beat The Ferryman over nine tricks, or let a trick drift. " +
+      "Captured cards light lanterns as pairs, trios and runs. His hand is face up. His intent never lies.",
+    chips: ["<b>9</b> tricks", "<b>21</b> wins early", "most after trick <b>9</b>", "pair <b>+2</b>", "trio <b>+3</b>", "run <b>+4</b>"],
+    note: "Swap: discard and draw, 3 per match. Gust: one wild card each, beats every suit.",
     button: "Light the first lantern",
   });
+}
+
+/* The consequence of playing one card, computed from the live state with
+   the same captureGain and newCombos the resolver uses, so the preview can
+   never promise a combo the scoring would not light. Shown on hover, focus
+   and selection: the dilemma is readable before the card is spent. */
+function previewText(card) {
+  const trump = trumpForTrick(state.trick);
+  const name = cardLabel(card);
+  if (state.leader === "ferry" && state.playedFerry) {
+    const led = state.playedFerry;
+    if (canOvertake(led, card, trump)) {
+      const gain = captureGain(state.capturedYou, state.tricksYou, [led, card]);
+      const combos = newCombos(state.capturedYou, state.tricksYou, [led, card]);
+      const total = scoreCaptured(state.capturedYou, state.tricksYou).total + gain;
+      const comboText = combos.length ? ` · completes your ${combos.join(" and ")}` : "";
+      const early = total >= TARGET_SCORE ? ` · reaches ${total} and wins early` : "";
+      return `${name} wins the trick · +${gain} lanterns${comboText}${early}`;
+    }
+    const gain = captureGain(state.capturedFerry, state.tricksFerry, [led, card]);
+    const combos = newCombos(state.capturedFerry, state.tricksFerry, [led, card]);
+    const why = led.suit === trump
+      ? `loses to ${SUIT_BY_ID[trump].name} trump`
+      : led.suit === "gust" ? "loses to his Gust" : "lets the trick drift";
+    const feeds = combos.length ? ` · feeds Ferryman's ${combos.join(" and ")}` : "";
+    return `${name} ${why} · he gains +${gain} lanterns${feeds}`;
+  }
+  const gain = captureGain(state.capturedYou, state.tricksYou, [card]);
+  const combos = newCombos(state.capturedYou, state.tricksYou, [card]);
+  const comboText = combos.length ? ` · your pile completes ${combos.join(" and ")} if it holds` : "";
+  return `${name} leads the trick · +${gain} lanterns if it holds${comboText}`;
+}
+
+function previewCard(cardId) {
+  if (state.phase !== "await-you" || ui.swapMode) return;
+  const card = state.handYou.find((c) => c.id === cardId);
+  if (card) setPreview(previewText(card));
 }
 
 function pickCard(cardId) {
@@ -100,6 +141,7 @@ function pickCard(cardId) {
   }
   ui.selectedId = cardId;
   const card = state.handYou.find((c) => c.id === cardId);
+  ui.previewText = previewText(card);
   ui.turnNote = `${cardLabel(card)} selected. Enter or click again to play.`;
   draw();
 }
@@ -113,6 +155,7 @@ function swapCard(cardId) {
   state.swapsLeft -= 1;
   ui.swapMode = false;
   ui.selectedId = null;
+  ui.previewText = "";
   ui.turnNote = `Swapped away the ${cardLabel(discarded)}. ${state.swapsLeft} swaps left.`;
   sounds.swap();
   draw();
@@ -124,6 +167,7 @@ function playYourCard(cardId) {
   const [card] = state.handYou.splice(index, 1);
   state.playedYou = card;
   ui.selectedId = null;
+  ui.previewText = "";
   ui.swapMode = false;
   if (card.suit === "gust") sounds.gust(); else sounds.playCard();
   if (state.leader === "you") {
@@ -197,19 +241,19 @@ function collectTrick(winnerSide) {
   ui.trickWinner = null;
   state.trick += 1;
   state.leader = winnerSide;
-  // Both draw while the deck lasts, so early hands stay full of choices.
-  if (state.deck.length > 0) state.handYou = sortHand([...state.handYou, state.deck.pop()]);
-  if (state.deck.length > 0) state.handFerry = sortHand([...state.handFerry, state.deck.pop()]);
-
   const youTotal = scoreCaptured(state.capturedYou, state.tricksYou).total;
   const ferryTotal = scoreCaptured(state.capturedFerry, state.tricksFerry).total;
   const finished =
     youTotal >= TARGET_SCORE || ferryTotal >= TARGET_SCORE ||
     state.trick > TRICKS_PER_MATCH || state.handYou.length === 0;
   if (finished) {
+    // No draw after the last trick: the final table keeps the spent hands.
     endMatch(youTotal, ferryTotal);
     return;
   }
+  // Both draw while the deck lasts, so early hands stay full of choices.
+  if (state.deck.length > 0) state.handYou = sortHand([...state.handYou, state.deck.pop()]);
+  if (state.deck.length > 0) state.handFerry = sortHand([...state.handFerry, state.deck.pop()]);
   if (state.leader === "ferry") {
     state.phase = "await-ferry";
     ui.turnNote = "The Ferryman leads the next trick.";
@@ -232,24 +276,40 @@ function endMatch(youTotal, ferryTotal) {
   const won = youTotal > ferryTotal;
   const tied = youTotal === ferryTotal;
   if (won) sounds.win(); else sounds.lose();
+  const winnerTotal = Math.max(youTotal, ferryTotal);
   showOverlay({
+    mood: tied ? "title" : won ? "win" : "lose",
     title: tied ? "The river decides" : won ? "You win the river" : "The Ferryman wins",
     body: tied
-      ? `Dead level at ${youTotal} lanterns each. The Ferryman bows and poles you home under nine lit lanterns.`
+      ? `Dead level at ${youTotal} lanterns each. The Ferryman bows and poles you home.`
       : won
-        ? `Your lanterns outshine his ${youTotal} to ${ferryTotal}. The festival crowd cheers from the far bank.`
-        : `His lanterns outshine yours ${ferryTotal} to ${youTotal}. He rows you home anyway, and offers a rematch.`,
+        ? `Your lanterns outshine his ${youTotal} to ${ferryTotal}. The far bank cheers.`
+        : `His lanterns outshine yours ${ferryTotal} to ${youTotal}. He rows you home and offers a rematch.`,
     chips: [
       `You <b>${youTotal}</b> lanterns`,
       `Ferryman <b>${ferryTotal}</b> lanterns`,
       `tricks <b>${state.tricksYou} to ${state.tricksFerry}</b>`,
     ],
+    note: tied
+      ? "Most lanterns after trick 9 wins. Tonight, neither side has more."
+      : winnerTotal >= TARGET_SCORE
+        ? `${winnerTotal} lanterns reaches 21, so the match ends early.`
+        : "Most lanterns after trick 9 wins.",
     button: "Play another match (R)",
   });
 }
 
-/* Screenshot states: real table states the maker renders for the dossier,
-   reached with ?shot=table, ?shot=title, ?shot=win or ?shot=lose. */
+/* Screenshot states: three different real table states the maker renders
+   for the dossier, reached with ?shot=table, ?shot=title, ?shot=win or
+   ?shot=lose. Each one accounts for all 38 cards (36 suit cards plus both
+   Gusts) across hands, captured piles, deck and swapped-away discards, and
+   each score is whatever scoreCaptured computes from its pile, never typed
+   in. Cover is a live decision, not a finished trick: trick 8 of 9, 15 to
+   14, the Ferryman has led the Fish trump, your Gust is already in his
+   pile, one swap remains, and the selected 8 of Fish carries the same
+   computed preview any hover would show. Win ends 21 to 18 with your Gust
+   unspent; lose ends 15 to 23 with every swap spent and his Gust still in
+   hand. Final hands hold five cards because nobody draws after trick 9. */
 function shotState(kind) {
   const cards = (list) => list.map(([suit, value]) => makeCard(suit, value));
   state = freshState(seededRandom(7));
@@ -258,43 +318,53 @@ function shotState(kind) {
     showTitle();
     return;
   }
-  state.trick = 7;
-  state.leader = "ferry";
-  state.phase = "resolving";
-  state.capturedYou = cards([["fish", 4], ["fish", 5], ["fish", 6], ["moon", 5], ["kite", 2], ["leaf", 9], ["moon", 2], ["leaf", 6]]);
-  state.capturedFerry = cards([["leaf", 7], ["moon", 7], ["kite", 9], ["leaf", 8]]);
-  state.tricksYou = 4;
-  state.tricksFerry = 2;
-  state.handYou = sortHand([...cards([["moon", 9], ["kite", 4], ["fish", 9], ["leaf", 1], ["kite", 7]]), gustCard("you")].slice(0, 5).concat(gustCard("you")).slice(0, 6));
-  state.handFerry = sortHand([...cards([["moon", 4], ["kite", 3], ["fish", 2], ["leaf", 3], ["moon", 6]]), gustCard("ferry")]);
-  state.deck = cards([["moon", 1], ["kite", 1], ["fish", 1], ["leaf", 2], ["moon", 3], ["kite", 5], ["fish", 3], ["leaf", 4], ["moon", 8], ["kite", 8], ["fish", 7], ["leaf", 5], ["moon", 6], ["kite", 6]]);
-  state.playedFerry = makeCard("leaf", 6);
-  state.playedYou = makeCard("fish", 8);
-  ui.trickWinner = "you";
-  ui.turnNote = "You take the trick: the lit lantern suit outshines the lead.";
-  draw();
-  showBanner("Your combo: Run +4 · Trio +3");
-  if (kind === "win" || kind === "lose") {
+  if (kind === "win") {
     state.trick = 9;
-    state.playedYou = null;
-    state.playedFerry = null;
-    ui.trickWinner = null;
-    if (kind === "win") {
-      state.capturedYou = [...state.capturedYou, makeCard("fish", 8), makeCard("leaf", 6)];
-      state.tricksYou = 5;
-      state.tricksFerry = 4;
-      state.capturedFerry = [...state.capturedFerry, makeCard("kite", 3), makeCard("moon", 4)];
-    } else {
-      state.capturedFerry = [...state.capturedFerry, makeCard("fish", 8), makeCard("leaf", 6), makeCard("kite", 7), makeCard("moon", 9), makeCard("fish", 9), makeCard("leaf", 9)];
-      state.tricksFerry = 5;
-      state.tricksYou = 4;
-    }
-    const youTotal = scoreCaptured(state.capturedYou, state.tricksYou).total;
-    const ferryTotal = scoreCaptured(state.capturedFerry, state.tricksFerry).total;
-    ui.turnNote = "The last lantern is lit.";
+    state.leader = "you";
+    state.capturedYou = cards([["fish", 9], ["moon", 2], ["kite", 4], ["moon", 9], ["kite", 2], ["leaf", 3], ["fish", 2], ["fish", 8], ["kite", 9], ["kite", 3]]);
+    state.capturedFerry = [gustCard("ferry"), ...cards([["leaf", 1], ["kite", 1], ["fish", 3], ["fish", 4], ["fish", 5], ["kite", 8], ["kite", 5]])];
+    state.tricksYou = 5;
+    state.tricksFerry = 4;
+    state.handYou = sortHand([gustCard("you"), ...cards([["leaf", 5], ["moon", 8], ["leaf", 2], ["fish", 6]])]);
+    state.handFerry = sortHand(cards([["moon", 5], ["moon", 7], ["leaf", 7], ["leaf", 6], ["moon", 4]]));
+    state.deck = cards([["fish", 7], ["moon", 6], ["fish", 1], ["leaf", 9], ["leaf", 4], ["moon", 3], ["moon", 1], ["kite", 6]]);
+    state.swapsLeft = 1;
+  } else if (kind === "lose") {
+    state.trick = 9;
+    state.leader = "ferry";
+    state.capturedYou = cards([["leaf", 5], ["moon", 7], ["moon", 3], ["leaf", 9], ["fish", 2], ["leaf", 2], ["fish", 1], ["leaf", 1]]);
+    state.capturedFerry = [...cards([["fish", 6], ["kite", 5], ["fish", 9], ["kite", 1], ["moon", 8], ["kite", 9], ["kite", 4], ["fish", 4], ["leaf", 7]]), gustCard("you")];
+    state.tricksYou = 4;
+    state.tricksFerry = 5;
+    state.handYou = sortHand(cards([["kite", 6], ["leaf", 8], ["fish", 8], ["leaf", 6], ["moon", 1]]));
+    state.handFerry = sortHand([gustCard("ferry"), ...cards([["leaf", 3], ["leaf", 4], ["fish", 7], ["moon", 2]])]);
+    state.deck = cards([["moon", 5], ["kite", 7], ["kite", 8], ["fish", 5], ["moon", 6], ["kite", 3], ["moon", 9]]);
+    state.swapsLeft = 0;
+  } else {
+    state.trick = 8;
+    state.leader = "ferry";
+    state.phase = "await-you";
+    state.capturedYou = cards([["fish", 4], ["fish", 5], ["kite", 9], ["kite", 3], ["kite", 5], ["leaf", 8], ["kite", 8], ["leaf", 5]]);
+    state.capturedFerry = [gustCard("you"), ...cards([["fish", 2], ["fish", 1], ["moon", 1], ["moon", 2], ["fish", 3]])];
+    state.tricksYou = 4;
+    state.tricksFerry = 3;
+    state.handYou = sortHand(cards([["fish", 8], ["leaf", 1], ["kite", 2], ["leaf", 7], ["leaf", 6], ["moon", 6]]));
+    state.handFerry = sortHand([gustCard("ferry"), ...cards([["moon", 7], ["kite", 1], ["moon", 3], ["moon", 4]])]);
+    state.deck = cards([["fish", 9], ["kite", 6], ["leaf", 2], ["fish", 7], ["leaf", 9], ["leaf", 4], ["moon", 5], ["kite", 7], ["moon", 8], ["kite", 4]]);
+    state.swapsLeft = 1;
+    state.playedFerry = makeCard("fish", 6);
+    ui.selectedId = "fish-8";
+    ui.previewText = previewText(makeCard("fish", 8));
+    ui.turnNote = "Trick 8, 15 to 14. He led trump and still holds his Gust. Your move.";
     draw();
-    endMatch(youTotal, ferryTotal);
+    return;
   }
+  ui.turnNote = "The last lantern is lit.";
+  draw();
+  endMatch(
+    scoreCaptured(state.capturedYou, state.tricksYou).total,
+    scoreCaptured(state.capturedFerry, state.tricksFerry).total,
+  );
 }
 
 /* Fireflies over the river: one canvas, a few dozen drifting lights. */
@@ -347,6 +417,7 @@ function bindControls() {
     cancel() {
       ui.swapMode = false;
       ui.selectedId = null;
+      ui.previewText = "";
       draw();
     },
   });
@@ -355,6 +426,7 @@ function bindControls() {
 function toggleSwap() {
   if (state.phase !== "await-you" || state.swapsLeft <= 0) return;
   ui.swapMode = !ui.swapMode;
+  if (ui.swapMode) ui.previewText = "";
   ui.turnNote = ui.swapMode
     ? "Swap mode: pick a card to discard and draw a fresh one."
     : "Swap cancelled. Pick a card to play.";

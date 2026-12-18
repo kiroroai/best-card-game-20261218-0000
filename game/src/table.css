@@ -91,7 +91,7 @@ button:focus-visible, .card:focus-visible { outline: 3px solid var(--amber); out
   display: flex; flex-direction: column; justify-content: center; text-align: right; gap: 2px;
 }
 #trick-counter { font-family: var(--display); font-size: 24px; }
-#target-note { color: var(--amber-soft); font-size: 14px; }
+#target-note { color: var(--amber-soft); font-size: 13px; line-height: 1.25; }
 
 /* Hands */
 #opponent-row, #player-row {
@@ -122,10 +122,21 @@ button:focus-visible, .card:focus-visible { outline: 3px solid var(--amber); out
 }
 .pile .mini svg { width: 18px; height: 18px; }
 #deck-box { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font-size: 14px; }
+/* Card back, not a playable card: woven indigo, a paper inset frame and one
+   small lantern, so nobody reads the deck as a 9 in hand. */
 #deck-card {
   width: 54px; height: 76px; border-radius: var(--radius-card); display: grid; place-items: center;
-  background: repeating-linear-gradient(45deg, #1d2c66 0 8px, #16225c 8px 16px);
-  border: 2px solid var(--amber); color: var(--amber-soft); font-family: var(--display); font-size: 30px;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 217, 138, 0.14) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(-45deg, rgba(255, 217, 138, 0.14) 0 2px, transparent 2px 9px),
+    linear-gradient(165deg, #24357a, #141f4e);
+  border: 2px solid var(--paper-edge);
+  box-shadow: inset 0 0 0 4px #141f4e, inset 0 0 0 6px rgba(217, 196, 154, 0.75), 3px 3px 0 #0d1538, 6px 6px 0 rgba(13, 21, 56, 0.6);
+}
+.deck-lantern {
+  width: 20px; height: 25px; border-radius: 46% 46% 46% 46% / 58% 58% 42% 42%;
+  background: radial-gradient(circle at 50% 42%, #fff3cf, var(--amber) 62%, #e07f14);
+  box-shadow: 0 0 12px 3px rgba(255, 179, 64, 0.55);
 }
 
 /* Cards: cream paper, giant value, suit told by shape and colour together. */
@@ -202,13 +213,14 @@ button:focus-visible, .card:focus-visible { outline: 3px solid var(--amber); out
 
 #trick-area { position: relative; display: flex; align-items: center; justify-content: center; gap: 22px; }
 .played-slot {
-  width: 114px; height: 158px; border-radius: 14px; border: 2px dashed var(--water-line);
+  width: 132px; height: 182px; border-radius: 14px; border: 2px dashed var(--water-line);
   display: grid; place-items: center; background: rgba(10, 15, 40, 0.35);
 }
 .slot-label { color: var(--muted); font-size: 15px; text-align: center; padding: 0 10px; }
-.played-slot .card { width: 104px; height: 146px; }
-.played-slot .card .value { font-size: 46px; }
-.played-slot .card .glyph { width: 54px; height: 54px; }
+.played-slot .card { width: 120px; height: 168px; }
+.played-slot .card .value { font-size: 52px; }
+.played-slot .card .glyph { width: 62px; height: 62px; }
+.played-slot .card .suit-name { font-size: 17px; }
 .played-slot .card.from-top { animation: slide-top 380ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 .played-slot .card.from-bottom { animation: slide-bottom 380ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 @keyframes slide-top { from { transform: translateY(-90px) rotate(4deg); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -223,10 +235,19 @@ button:focus-visible, .card:focus-visible { outline: 3px solid var(--amber); out
 }
 #combo-banner.show { opacity: 1; transform: translateX(-50%) translateY(4px); }
 #turn-note {
-  position: absolute; bottom: 16px; z-index: 6; left: 50%; transform: translateX(-50%);
-  margin: 0; font-size: 18px; color: var(--cream-text); white-space: nowrap;
+  position: absolute; bottom: 44px; z-index: 6; left: 50%; transform: translateX(-50%);
+  margin: 0; font-size: 17px; color: var(--cream-text); white-space: nowrap;
   background: rgba(10, 15, 40, 0.72); padding: 4px 16px; border-radius: 999px;
 }
+/* Consequence preview: amber on ink, directly above the turn note, so the
+   cost of the selected card is the last thing read before Play. */
+#preview-note {
+  position: absolute; bottom: 82px; z-index: 6; left: 50%; transform: translateX(-50%);
+  margin: 0; font-size: 17px; font-weight: 700; color: #3a2403; white-space: nowrap;
+  background: var(--amber-soft); border: 1px solid #e07f14;
+  padding: 5px 18px; border-radius: 999px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+#preview-note[hidden] { display: none; }
 
 /* Overlay: title, win and loss share one lantern-lit panel over the real table. */
 #overlay {
@@ -264,6 +285,63 @@ button:focus-visible, .card:focus-visible { outline: 3px solid var(--amber); out
 }
 #btn-start:hover { background: var(--amber-soft); }
 #overlay-keys { color: var(--muted); margin: 12px 0 0; font-size: 15px; }
+#overlay-note { color: var(--amber-soft); font-size: 16px; margin: 0 0 16px; }
+#overlay-note[hidden] { display: none; }
+
+/* Title stage: the Ferryman at twice badge size beside a fanned sample hand.
+   Hidden on win and lose, where the score is the picture. */
+#overlay-stage { display: none; }
+#overlay[data-mood="title"] #overlay-stage {
+  display: flex; align-items: flex-end; justify-content: center; gap: 34px; margin: 2px 0 6px;
+}
+#overlay-ferry {
+  width: 92px; height: 92px; border-radius: 50%; flex: none;
+  background:
+    radial-gradient(circle at 36% 42%, var(--ink) 0 5px, transparent 6px),
+    radial-gradient(circle at 64% 42%, var(--ink) 0 5px, transparent 6px),
+    radial-gradient(circle at 50% 68%, transparent 0 13px, var(--ink) 13px 16px, transparent 17px),
+    linear-gradient(180deg, #e8c39a 0 58%, #7a4a2b 58% 100%);
+  border: 3px solid var(--paper-edge);
+  box-shadow: 0 0 0 6px rgba(255, 179, 64, 0.18), 0 14px 28px rgba(0, 0, 0, 0.5);
+}
+#overlay-fan { display: flex; align-items: flex-end; }
+#overlay-fan .card {
+  width: 76px; height: 106px; margin-left: -18px;
+  transform: rotate(var(--fan-angle, 0deg)) translateY(var(--fan-lift, 0px));
+  transform-origin: 50% 110%;
+}
+#overlay-fan .card:first-child { margin-left: 0; }
+#overlay-fan .card .value { font-size: 32px; }
+#overlay-fan .card .glyph { width: 38px; height: 38px; }
+#overlay-fan .card .suit-name { font-size: 13px; }
+#overlay[data-mood="title"] #overlay-title { font-size: 54px; margin-top: 2px; }
+#overlay[data-mood="title"] #overlay-body { font-size: 18px; }
+
+/* Win runs warm and bright, lose runs dim and blue: the mood reads before
+   the headline does, in a thumbnail as much as full size. */
+#overlay[data-mood="win"] { background: rgba(46, 24, 4, 0.5); }
+#overlay[data-mood="win"] #overlay-card {
+  background: linear-gradient(180deg, #4a2c10, #2c1c34);
+  border-color: var(--amber);
+  box-shadow: 0 0 44px rgba(255, 179, 64, 0.4), 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+#overlay[data-mood="win"] #overlay-title { color: var(--amber-soft); }
+#overlay[data-mood="win"] #overlay-lanterns span {
+  width: 42px; height: 52px;
+  box-shadow: 0 0 30px 9px rgba(255, 179, 64, 0.75);
+}
+#overlay[data-mood="win"] #overlay-lanterns span:nth-child(2) { width: 56px; height: 68px; }
+#overlay[data-mood="lose"] { background: rgba(4, 8, 30, 0.78); }
+#overlay[data-mood="lose"] #overlay-card {
+  background: linear-gradient(180deg, #101a3e, #0a112e);
+  border-color: #2a3a75;
+}
+#overlay[data-mood="lose"] #overlay-title { color: var(--muted); }
+#overlay[data-mood="lose"] #overlay-lanterns span {
+  opacity: 0.4; filter: saturate(0.35) brightness(0.75);
+  box-shadow: 0 0 8px 2px rgba(120, 150, 255, 0.25);
+}
+#overlay[data-mood="lose"] #btn-start { background: #8fa3d9; border-color: #5f76b8; color: #0d1738; }
 
 @media (prefers-reduced-motion: reduce) {
   .card, #combo-banner { transition: none; }
