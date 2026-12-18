@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nine Lanterns: a trick-taking duel on the festival river</title>
+<link rel="stylesheet" href="src/table.css">
+</head>
+<body>
+<main id="stage" aria-label="Nine Lanterns card game">
+  <canvas id="fireflies" width="1280" height="720" aria-hidden="true"></canvas>
+  <div id="river" aria-hidden="true"></div>
+
+  <header id="scorebar">
+    <section class="score-card" id="score-you" aria-label="Your lantern score">
+      <span class="score-name">You</span>
+      <strong class="score-num" id="score-you-num">0</strong>
+      <span class="score-sub" id="score-you-sub">lanterns lit</span>
+    </section>
+
+    <section id="trump-box" aria-label="Lit lantern suit, the trump suit">
+      <div id="trump-lantern" aria-hidden="true"><span id="trump-glyph"></span></div>
+      <div id="trump-text">
+        <span id="trump-label">Lit lantern (trump)</span>
+        <strong id="trump-name">Moon</strong>
+        <span id="trump-note">rotates every 3 tricks</span>
+      </div>
+    </section>
+
+    <section class="score-card" id="score-ferry" aria-label="Ferryman lantern score">
+      <span class="score-name">The Ferryman</span>
+      <strong class="score-num" id="score-ferry-num">0</strong>
+      <span class="score-sub" id="score-ferry-sub">lanterns lit</span>
+    </section>
+
+    <div id="match-meta">
+      <span id="trick-counter">Trick 1 of 9</span>
+      <span id="target-note">first to 21 lanterns</span>
+    </div>
+  </header>
+
+  <section id="opponent-row" aria-label="The Ferryman hand, face up">
+    <div id="ferryman-badge">
+      <span id="ferryman-face" aria-hidden="true"></span>
+      <div>
+        <strong>The Ferryman</strong>
+        <span id="intent-badge">intent: reading the river</span>
+      </div>
+    </div>
+    <div id="opponent-hand" class="hand hand-small"></div>
+    <div class="pile" id="pile-ferry" aria-label="Ferryman captured cards"></div>
+  </section>
+
+  <section id="table-center" aria-label="Cards played this trick">
+    <aside id="combo-legend" aria-label="How captured cards score">
+      <h2>Captured cards score</h2>
+      <ul>
+        <li><b>Trick won</b><span>+1</span></li>
+        <li><b>Pair</b> same number, two suits<span>+2</span></li>
+        <li><b>Trio</b> three of one suit<span>+3</span></li>
+        <li><b>Run</b> three in a row<span>+4</span></li>
+      </ul>
+      <p>One card can score in several combos at once. Winning a trick you do not need can feed the wrong combo, so sometimes the best play is to let it drift.</p>
+    </aside>
+
+    <div id="trick-area">
+      <div class="played-slot" id="slot-ferry"><span class="slot-label">Ferryman plays</span></div>
+      <div id="versus" aria-hidden="true">vs</div>
+      <div class="played-slot" id="slot-you"><span class="slot-label">You play</span></div>
+      <div id="combo-banner" role="status"></div>
+      <p id="turn-note">Your lead. Pick a card.</p>
+    </div>
+
+    <aside id="breakdown" aria-label="Score breakdown">
+      <h2>Lantern breakdown</h2>
+      <div id="breakdown-rows"></div>
+      <div id="controls">
+        <button id="btn-play" type="button">Play card (Enter)</button>
+        <button id="btn-swap" type="button">Swap a card (D) · 3 left</button>
+        <button id="btn-sound" type="button" aria-pressed="true">Sound on (M)</button>
+        <button id="btn-restart" type="button">Restart (R)</button>
+      </div>
+      <p id="keys-note">Keys 1 to 6 pick a card, Enter plays it, D swaps, R restarts. Clicking a card twice also plays it.</p>
+    </aside>
+  </section>
+
+  <section id="player-row" aria-label="Your hand">
+    <div class="pile" id="pile-you" aria-label="Your captured cards"></div>
+    <div id="player-hand" class="hand hand-large"></div>
+    <div id="deck-box" aria-label="Draw deck">
+      <div id="deck-card" aria-hidden="true"><span>9</span></div>
+      <span id="deck-count">deck 24</span>
+    </div>
+  </section>
+
+  <div id="overlay" hidden>
+    <div id="overlay-card">
+      <div id="overlay-lanterns" aria-hidden="true"></div>
+      <h1 id="overlay-title">Nine Lanterns</h1>
+      <p id="overlay-body"></p>
+      <div id="overlay-detail"></div>
+      <button id="btn-start" type="button">Light the first lantern</button>
+      <p id="overlay-keys">Mouse or keys 1 to 6, Enter, D, R</p>
+    </div>
+  </div>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
